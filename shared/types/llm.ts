@@ -3,12 +3,7 @@ export const LLM_PROVIDERS = [
   "siliconflow",
   "openai",
   "anthropic",
-  "grok",
-  "kimi",
-  "minimax",
-  "glm",
   "qwen",
-  "gemini",
   "ollama",
 ] as const;
 

@@ -79,7 +79,7 @@ function buildMissingApiKeyStatus(provider: LLMProvider): ProviderBalanceStatus 
   return buildStatus({
     provider,
     status: "missing_api_key",
-    supported: provider === "deepseek" || provider === "siliconflow" || provider === "kimi",
+    supported: provider === "deepseek" || provider === "siliconflow",
     canRefresh: false,
     source: "provider_api",
     currency: null,
@@ -191,45 +191,6 @@ async function fetchSiliconFlowBalance(apiKey: string): Promise<ProviderBalanceS
   });
 }
 
-async function fetchKimiBalance(apiKey: string): Promise<ProviderBalanceStatus> {
-  const baseURL = normalizeBaseUrl(process.env.KIMI_BASE_URL ?? PROVIDERS.kimi.baseURL);
-  const payload = await fetchJson(`${baseURL}/users/me/balance`, {
-    method: "GET",
-    headers: {
-      Accept: "application/json",
-      Authorization: `Bearer ${apiKey}`,
-    },
-  }) as {
-    data?: {
-      available_balance?: number;
-      voucher_balance?: number;
-      cash_balance?: number;
-    };
-  };
-  const data = payload.data ?? {};
-  const availableBalance = toNumber(data.available_balance);
-  if (availableBalance === null) {
-    throw new Error("Kimi 未返回可用余额信息。");
-  }
-  return buildStatus({
-    provider: "kimi",
-    status: "available",
-    supported: true,
-    canRefresh: true,
-    source: "provider_api",
-    currency: "CNY",
-    availableBalance,
-    totalBalance: availableBalance,
-    cashBalance: toNumber(data.cash_balance),
-    voucherBalance: toNumber(data.voucher_balance),
-    chargeBalance: null,
-    toppedUpBalance: null,
-    grantedBalance: null,
-    message: "余额已从 Kimi 官方接口刷新。",
-    error: null,
-  });
-}
-
 async function getProviderBalance(input: ProviderBalanceInput): Promise<ProviderBalanceStatus> {
   const apiKey = input.apiKey?.trim();
   if (input.provider === "qwen") {
@@ -238,7 +199,7 @@ async function getProviderBalance(input: ProviderBalanceInput): Promise<Provider
       "当前系统只保存 DashScope API Key；阿里云账户余额查询需要额外的账户级凭证，暂不支持直接读取。",
     );
   }
-  if (input.provider !== "deepseek" && input.provider !== "siliconflow" && input.provider !== "kimi") {
+  if (input.provider !== "deepseek" && input.provider !== "siliconflow") {
     return buildUnsupportedStatus(input.provider, "当前厂商暂未接入可程序化余额查询。");
   }
   if (!apiKey) {
@@ -249,10 +210,7 @@ async function getProviderBalance(input: ProviderBalanceInput): Promise<Provider
     if (input.provider === "deepseek") {
       return await fetchDeepSeekBalance(apiKey);
     }
-    if (input.provider === "siliconflow") {
-      return await fetchSiliconFlowBalance(apiKey);
-    }
-    return await fetchKimiBalance(apiKey);
+    return await fetchSiliconFlowBalance(apiKey);
   } catch (error) {
     const message = error instanceof Error && error.message.trim()
       ? error.message.trim()

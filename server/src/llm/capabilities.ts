@@ -32,34 +32,7 @@ export function supportsForcedJsonOutput(provider: LLMProvider, model?: string, 
   }));
 }
 
-function isKimiFixedTemperatureModel(normalizedModel: string): boolean {
-  if (!normalizedModel || normalizedModel === "kimi-latest") {
-    return false;
-  }
-  // Moonshot 新的 K2 / K2.5 系列对 temperature 有固定要求，只接受 1。
-  return normalizedModel.startsWith("kimi-k2")
-    || normalizedModel.startsWith("kimi-2.5")
-    || (normalizedModel.startsWith("kimi-") && normalizedModel.includes("k2"))
-    || normalizedModel.includes("kimi2.5")
-    || normalizedModel.includes("kimi-2-5");
-}
-
-export function getModelParameterCompatibility(provider: LLMProvider, model?: string): ModelParameterCompatibility {
-  const normalizedModel = normalizeModel(model);
-
-  if (provider === "kimi" && isKimiFixedTemperatureModel(normalizedModel)) {
-    return {
-      fixedTemperature: 1,
-    };
-  }
-
-  if (provider === "minimax") {
-    return {
-      minimumTemperature: 0.01,
-      maximumTemperature: 1,
-    };
-  }
-
+export function getModelParameterCompatibility(_provider: LLMProvider, _model?: string): ModelParameterCompatibility {
   return {};
 }
 
@@ -120,10 +93,6 @@ export function getJsonCapability(provider: LLMProvider, model?: string, baseURL
       supportsJsonSchema: false,
       // deepseek 模型名通常不需要额外条件
     },
-    grok: {
-      supportsJsonObject: true,
-      supportsJsonSchema: false,
-    },
     anthropic: {
       supportsJsonObject: false,
       supportsJsonSchema: false,
@@ -132,29 +101,9 @@ export function getJsonCapability(provider: LLMProvider, model?: string, baseURL
       supportsJsonObject: false,
       supportsJsonSchema: false,
     },
-    kimi: {
-      supportsJsonObject: true,
-      supportsJsonSchema: false,
-      // Moonshot 稳定模型与 kimi-latest 支持 JSON mode，thinking 系列不走强制 JSON。
-      modelCondition: (m) => !m || !m.includes("thinking"),
-    },
-    minimax: {
-      supportsJsonObject: false,
-      supportsJsonSchema: false,
-    },
-    glm: {
-      supportsJsonObject: true,
-      supportsJsonSchema: false,
-    },
     qwen: {
       supportsJsonObject: true,
       supportsJsonSchema: false,
-    },
-    gemini: {
-      supportsJsonObject: true,
-      supportsJsonSchema: true,
-      // 如后续你发现只有部分 Gemini 模型支持 schema，可在这里加条件
-      modelCondition: () => true,
     },
     ollama: {
       supportsJsonObject: false,

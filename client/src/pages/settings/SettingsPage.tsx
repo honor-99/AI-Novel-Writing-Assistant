@@ -343,7 +343,7 @@ export default function SettingsPage() {
       return false;
     }
     const balance = providerBalanceMap.get(provider);
-    return Boolean(balance?.canRefresh ?? (provider === "deepseek" || provider === "siliconflow" || provider === "kimi"));
+    return Boolean(balance?.canRefresh ?? (provider === "deepseek" || provider === "siliconflow"));
   };
 
   const clearPreviewModels = () => {
