@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, CopyCheck, RefreshCw, Save } from "lucide-react";
+import { ArrowLeft, ChevronDown, CopyCheck, RefreshCw, Save } from "lucide-react";
 import type { StructuredFallbackSettings } from "@/api/settings";
 import {
   getAPIKeySettings,
@@ -17,7 +17,6 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
 import { useUIStore } from "@/store/uiStore";
-import CollapsibleSummary from "@/pages/novels/components/CollapsibleSummary";
 import ModelRouteFields from "./ModelRouteFields";
 import { MODEL_ROUTE_LABELS } from "./modelRouteLabels";
 import {
@@ -50,6 +49,7 @@ export default function ModelRoutesPage() {
   const queryClient = useQueryClient();
   const settingsBeginnerMode = useUIStore((s) => s.settingsBeginnerMode);
   const [actionResult, setActionResult] = useState("");
+  const [advancedExpanded, setAdvancedExpanded] = useState(false);
   const [routeDrafts, setRouteDrafts] = useState<Record<string, RouteDraft>>({});
   const [bulkDraft, setBulkDraft] = useState<RouteDraft | null>(null);
   const [structuredFallbackDraft, setStructuredFallbackDraft] = useState<StructuredFallbackDraft | null>(null);
@@ -316,15 +316,24 @@ export default function ModelRoutesPage() {
         </Card>
       ) : null}
 
-      <details className="group">
-        <summary className="cursor-pointer list-none">
-          <CollapsibleSummary
-            title="快速套用与备用模型"
-            description="统一修改多个任务的路由，或设置结构化 JSON 输出的备用模型。新手模式下默认收起。"
-            collapsedLabel="展开路由高级设置"
-            expandedLabel="收起路由高级设置"
-          />
-        </summary>
+      <button
+        type="button"
+        className="flex w-full items-center justify-between rounded-md border p-3 text-left hover:bg-muted/50"
+        onClick={() => setAdvancedExpanded((v) => !v)}
+      >
+        <div>
+          <div className="font-medium">快速套用与备用模型</div>
+          <div className="text-sm text-muted-foreground">
+            统一修改多个任务的路由，或设置结构化 JSON 输出的备用模型。
+          </div>
+        </div>
+        <div className="flex shrink-0 items-center gap-2 text-sm text-muted-foreground">
+          <span>{advancedExpanded ? "收起路由高级设置" : "展开路由高级设置"}</span>
+          <ChevronDown className={`h-4 w-4 transition-transform ${advancedExpanded ? "rotate-180" : ""}`} />
+        </div>
+      </button>
+
+      {advancedExpanded ? (
         <div className="mt-4 space-y-4">
           <Card>
             <CardHeader>
@@ -450,7 +459,7 @@ export default function ModelRoutesPage() {
             </CardContent>
           </Card>
         </div>
-      </details>
+      ) : null}
 
       {taskTypes.map((taskType) => {
         const draft = getRouteDraft(taskType);

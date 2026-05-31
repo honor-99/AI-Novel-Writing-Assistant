@@ -29,9 +29,9 @@ import StyleEngineRuntimeSettingsCard from "./components/StyleEngineRuntimeSetti
 import SettingsActionResult from "./SettingsActionResult";
 import { formatBalanceAmount, formatBalanceTime } from "./settingsFormatters";
 import { AUTO_DIRECTOR_MOBILE_CLASSES } from "@/mobile/autoDirector";
+import { ChevronDown } from "lucide-react";
 import { useUIStore } from "@/store/uiStore";
 import QuickModelSetup from "./components/QuickModelSetup";
-import CollapsibleSummary from "@/pages/novels/components/CollapsibleSummary";
 
 const MODEL_BADGE_COLLAPSE_COUNT = 8;
 
@@ -55,6 +55,7 @@ export default function SettingsPage() {
   const [actionResult, setActionResult] = useState("");
   const [previewModels, setPreviewModels] = useState<string[]>([]);
   const [previewModelsResult, setPreviewModelsResult] = useState("");
+  const [advancedExpanded, setAdvancedExpanded] = useState(false);
 
   const apiKeySettingsQuery = useQuery({
     queryKey: queryKeys.settings.apiKeys,
@@ -443,15 +444,24 @@ export default function SettingsPage() {
             />
           </div>
 
-          <details className="group">
-            <summary className="cursor-pointer list-none">
-              <CollapsibleSummary
-                title="全部设置"
-                description="模型厂商详情、风格引擎、自动导演通知等高级配置。新手模式下一键配置通常已经够用，这些默认收起。"
-                collapsedLabel="展开全部设置"
-                expandedLabel="收起全部设置"
-              />
-            </summary>
+          <button
+            type="button"
+            className="flex w-full items-center justify-between rounded-md border p-3 text-left hover:bg-muted/50"
+            onClick={() => setAdvancedExpanded((v) => !v)}
+          >
+            <div>
+              <div className="font-medium">全部设置</div>
+              <div className="text-sm text-muted-foreground">
+                模型厂商详情、风格引擎、自动导演通知等高级配置。新手模式下一键配置通常已经够用，这些默认收起。
+              </div>
+            </div>
+            <div className="flex shrink-0 items-center gap-2 text-sm text-muted-foreground">
+              <span>{advancedExpanded ? "收起全部设置" : "展开全部设置"}</span>
+              <ChevronDown className={`h-4 w-4 transition-transform ${advancedExpanded ? "rotate-180" : ""}`} />
+            </div>
+          </button>
+
+          {advancedExpanded ? (
             <div className="mt-4 space-y-4">
               <StyleEngineRuntimeSettingsCard />
               <AutoDirectorSettingsSection onActionResult={setActionResult} />
@@ -654,7 +664,7 @@ export default function SettingsPage() {
                 </CardContent>
               </Card>
             </div>
-          </details>
+          ) : null}
         </>
       ) : (
         <>
