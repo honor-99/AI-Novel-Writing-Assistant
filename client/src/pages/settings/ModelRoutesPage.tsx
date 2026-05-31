@@ -307,34 +307,36 @@ export default function ModelRoutesPage() {
       </Card>
 
       {settingsBeginnerMode ? (
-        <Card className="border-primary/30 bg-primary/5">
-          <CardContent className="pt-4 text-sm text-muted-foreground">
-            你正在使用新手模式。当前所有创作环节共用同一套模型（在
-            <Link to="/settings" className="mx-1 underline">系统设置</Link>
-            的"快速配置模型"中统一管理）。如果你需要为不同任务指定不同模型，可以展开下方的高级路由设置，或回到系统设置切换到高级模式。
-          </CardContent>
-        </Card>
+        <>
+          <Card className="border-primary/30 bg-primary/5">
+            <CardContent className="pt-4 text-sm text-muted-foreground">
+              你正在使用新手模式。当前所有创作环节共用同一套模型（在
+              <Link to="/settings" className="mx-1 underline">系统设置</Link>
+              的"快速配置模型"中统一管理）。下方高级路由设置默认收起。
+            </CardContent>
+          </Card>
+
+          <button
+            type="button"
+            className="flex w-full items-center justify-between rounded-md border p-3 text-left hover:bg-muted/50"
+            onClick={() => setAdvancedExpanded((v) => !v)}
+          >
+            <div>
+              <div className="font-medium">快速套用与备用模型</div>
+              <div className="text-sm text-muted-foreground">
+                统一修改多个任务的路由，或设置结构化 JSON 输出的备用模型。
+              </div>
+            </div>
+            <div className="flex shrink-0 items-center gap-2 text-sm text-muted-foreground">
+              <span>{advancedExpanded ? "收起路由高级设置" : "展开路由高级设置"}</span>
+              <ChevronDown className={`h-4 w-4 transition-transform ${advancedExpanded ? "rotate-180" : ""}`} />
+            </div>
+          </button>
+        </>
       ) : null}
 
-      <button
-        type="button"
-        className="flex w-full items-center justify-between rounded-md border p-3 text-left hover:bg-muted/50"
-        onClick={() => setAdvancedExpanded((v) => !v)}
-      >
-        <div>
-          <div className="font-medium">快速套用与备用模型</div>
-          <div className="text-sm text-muted-foreground">
-            统一修改多个任务的路由，或设置结构化 JSON 输出的备用模型。
-          </div>
-        </div>
-        <div className="flex shrink-0 items-center gap-2 text-sm text-muted-foreground">
-          <span>{advancedExpanded ? "收起路由高级设置" : "展开路由高级设置"}</span>
-          <ChevronDown className={`h-4 w-4 transition-transform ${advancedExpanded ? "rotate-180" : ""}`} />
-        </div>
-      </button>
-
-      {advancedExpanded ? (
-        <div className="mt-4 space-y-4">
+      {(!settingsBeginnerMode || advancedExpanded) ? (
+        <div className="space-y-4">
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
