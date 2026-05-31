@@ -8,7 +8,11 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { AUTO_DIRECTOR_MOBILE_CLASSES } from "@/mobile/autoDirector";
 
-export default function SettingsNavigationCards() {
+interface SettingsNavigationCardsProps {
+  beginnerMode?: boolean;
+}
+
+export default function SettingsNavigationCards({ beginnerMode }: SettingsNavigationCardsProps) {
   const ragSettingsQuery = useQuery({
     queryKey: queryKeys.settings.rag,
     queryFn: getRagSettings,
@@ -52,20 +56,22 @@ export default function SettingsNavigationCards() {
         </CardContent>
       </Card>
 
-      <Card className="min-w-0 overflow-hidden">
-        <CardHeader>
-          <CardTitle>模型路由</CardTitle>
-          <CardDescription className={AUTO_DIRECTOR_MOBILE_CLASSES.wrapText}>为不同写作任务选择默认服务商和模型。</CardDescription>
-        </CardHeader>
-        <CardContent className={AUTO_DIRECTOR_MOBILE_CLASSES.settingsEntryActionRow}>
-          <div className={`min-w-0 text-sm text-muted-foreground ${AUTO_DIRECTOR_MOBILE_CLASSES.wrapText}`}>
-            集中管理开书、拆章、正文生成、审核等任务使用的模型。
-          </div>
-          <Button asChild className={AUTO_DIRECTOR_MOBILE_CLASSES.fullWidthAction}>
-            <Link to="/settings/model-routes">进入模型路由管理</Link>
-          </Button>
-        </CardContent>
-      </Card>
+      {!beginnerMode ? (
+        <Card className="min-w-0 overflow-hidden">
+          <CardHeader>
+            <CardTitle>模型路由</CardTitle>
+            <CardDescription className={AUTO_DIRECTOR_MOBILE_CLASSES.wrapText}>为不同写作任务选择默认服务商和模型。</CardDescription>
+          </CardHeader>
+          <CardContent className={AUTO_DIRECTOR_MOBILE_CLASSES.settingsEntryActionRow}>
+            <div className={`min-w-0 text-sm text-muted-foreground ${AUTO_DIRECTOR_MOBILE_CLASSES.wrapText}`}>
+              集中管理开书、拆章、正文生成、审核等任务使用的模型。
+            </div>
+            <Button asChild className={AUTO_DIRECTOR_MOBILE_CLASSES.fullWidthAction}>
+              <Link to="/settings/model-routes">进入模型路由管理</Link>
+            </Button>
+          </CardContent>
+        </Card>
+      ) : null}
     </>
   );
 }

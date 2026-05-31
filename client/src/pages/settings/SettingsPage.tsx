@@ -29,11 +29,16 @@ import StyleEngineRuntimeSettingsCard from "./components/StyleEngineRuntimeSetti
 import SettingsActionResult from "./SettingsActionResult";
 import { formatBalanceAmount, formatBalanceTime } from "./settingsFormatters";
 import { AUTO_DIRECTOR_MOBILE_CLASSES } from "@/mobile/autoDirector";
+import { useUIStore } from "@/store/uiStore";
+import QuickModelSetup from "./components/QuickModelSetup";
+import CollapsibleSummary from "@/pages/novels/components/CollapsibleSummary";
 
 const MODEL_BADGE_COLLAPSE_COUNT = 8;
 
 export default function SettingsPage() {
   const queryClient = useQueryClient();
+  const settingsBeginnerMode = useUIStore((s) => s.settingsBeginnerMode);
+  const setSettingsBeginnerMode = useUIStore((s) => s.setSettingsBeginnerMode);
   const [editingProvider, setEditingProvider] = useState("");
   const [isCreatingCustomProvider, setIsCreatingCustomProvider] = useState(false);
   const [expandedProviders, setExpandedProviders] = useState<Record<string, boolean>>({});
@@ -415,209 +420,458 @@ export default function SettingsPage() {
       <DesktopUpdateCard />
       <DesktopLegacyDataImportCard forceVisible />
 
-      <SettingsNavigationCards />
-      <StyleEngineRuntimeSettingsCard />
+      <SettingsNavigationCards beginnerMode={settingsBeginnerMode} />
+      {settingsBeginnerMode ? (
+        <>
+          <QuickModelSetup
+            providerConfigs={providerConfigs}
+            onCompleted={async () => {
+              await invalidateProviderQueries();
+            }}
+          />
 
-      <AutoDirectorSettingsSection onActionResult={setActionResult} />
-
-      <Card className="min-w-0 overflow-hidden">
-        <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-          <div className="min-w-0 space-y-1">
-            <CardTitle>模型厂商</CardTitle>
-            <CardDescription className="break-words [overflow-wrap:anywhere]">
-              管理内置厂商连接，也可以新增 OpenAI 兼容的自定义厂商。
-            </CardDescription>
+          <div className="flex items-center justify-between rounded-md border p-3">
+            <div>
+              <div className="font-medium">高级模式</div>
+              <div className="text-sm text-muted-foreground">
+                切换后可以为不同创作环节单独分配模型，查看余额、思考开关、并发限制等高级设置。
+              </div>
+            </div>
+            <Switch
+              checked={!settingsBeginnerMode}
+              onCheckedChange={(checked) => setSettingsBeginnerMode(!checked)}
+            />
           </div>
-          <Button className="w-full sm:w-auto" onClick={openCreateCustomDialog}>新增自定义厂商</Button>
-        </CardHeader>
-        <CardContent className="grid min-w-0 gap-3 md:grid-cols-2">
-          {providerConfigs.map((item) => {
-            const balance = providerBalanceMap.get(item.provider);
-            const isBalanceRefreshing = refreshBalanceMutation.isPending && refreshBalanceMutation.variables === item.provider;
-            const isBalanceLoading = providerBalancesQuery.isLoading && !balance;
-            const refreshBalanceEnabled = canRefreshBalance(item.provider, item.kind, item.isConfigured);
-            const isReasoningUpdating = toggleReasoningMutation.isPending
-              && toggleReasoningMutation.variables?.provider === item.provider;
-            return (
-              <div
-                key={item.provider}
-                className={`min-w-0 rounded-md border p-3 transition-colors ${
-                  item.isConfigured
-                    ? "border-emerald-500/40 bg-emerald-50/50 dark:bg-emerald-950/20"
-                    : "border-border"
-                }`}
-              >
-                <div className="mb-2 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                  <div className="flex min-w-0 flex-wrap items-center gap-2">
-                    <div className="break-words font-medium [overflow-wrap:anywhere]">{item.name}</div>
-                    {item.kind === "custom" ? <Badge variant="outline">自定义</Badge> : null}
-                  </div>
-                  <Badge
-                    variant={item.isConfigured ? "default" : "outline"}
-                    className={item.isConfigured ? "bg-emerald-600 text-white hover:bg-emerald-600" : ""}
-                  >
-                    {item.isConfigured ? "已配置" : "未配置"}
-                  </Badge>
-                </div>
-                <div className="mb-2 break-words text-xs text-muted-foreground [overflow-wrap:anywhere]">模型：{item.currentModel || "-"}</div>
-                {item.supportsImageGeneration ? (
-                  <div className="mb-2 break-words text-xs text-muted-foreground [overflow-wrap:anywhere]">
-                    图像模型：{item.currentImageModel || item.defaultImageModel || "-"}
-                  </div>
-                ) : null}
-                <div className="mb-2 break-words text-xs text-muted-foreground [overflow-wrap:anywhere]">API 地址：{item.currentBaseURL || "-"}</div>
-                <ProviderRequestLimitSummary
-                  concurrencyLimit={item.concurrencyLimit}
-                  requestIntervalMs={item.requestIntervalMs}
-                />
-                <div className="mb-3 flex flex-col gap-3 rounded-md border bg-background/60 px-3 py-2 sm:flex-row sm:items-center sm:justify-between">
+
+          <details className="group">
+            <summary className="cursor-pointer list-none">
+              <CollapsibleSummary
+                title="全部设置"
+                description="模型厂商详情、风格引擎、自动导演通知等高级配置。新手模式下一键配置通常已经够用，这些默认收起。"
+                collapsedLabel="展开全部设置"
+                expandedLabel="收起全部设置"
+              />
+            </summary>
+            <div className="mt-4 space-y-4">
+              <StyleEngineRuntimeSettingsCard />
+              <AutoDirectorSettingsSection onActionResult={setActionResult} />
+              <Card className="min-w-0 overflow-hidden">
+                <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                   <div className="min-w-0 space-y-1">
-                    <div className="text-xs font-medium text-muted-foreground">思考功能</div>
-                    <div className="break-words text-xs text-muted-foreground [overflow-wrap:anywhere]">
-                      {item.reasoningEnabled
-                        ? "当前会返回并展示模型思考内容。"
-                        : "当前会隐藏思考内容；MiniMax 会自动启用分离与清洗，避免 <think> 泄漏到正文。"}
-                    </div>
+                    <CardTitle>模型厂商</CardTitle>
+                    <CardDescription className="break-words [overflow-wrap:anywhere]">
+                      管理内置厂商连接，也可以新增 OpenAI 兼容的自定义厂商。
+                    </CardDescription>
                   </div>
-                  <div className="flex shrink-0 items-center gap-2">
-                    <span className="text-xs text-muted-foreground">{item.reasoningEnabled ? "已开启" : "已关闭"}</span>
-                    <Switch
-                      checked={item.reasoningEnabled}
-                      disabled={isReasoningUpdating}
-                      onCheckedChange={(checked) => {
-                        setActionResult("");
-                        toggleReasoningMutation.mutate({
-                          provider: item.provider,
-                          reasoningEnabled: checked,
-                        });
-                      }}
-                    />
-                  </div>
-                </div>
-                <div className="mb-3 rounded-md border border-dashed bg-background/60 p-3">
-                  {item.kind === "custom" ? (
-                    <div className="space-y-1 break-words [overflow-wrap:anywhere]">
-                      <div className="text-xs font-medium text-muted-foreground">余额</div>
-                      <div className="text-sm text-muted-foreground">
-                        自定义 OpenAI 兼容厂商暂不接入余额查询。
-                      </div>
-                    </div>
-                  ) : (
-                    <>
-                      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                        <div className="text-xs font-medium text-muted-foreground">余额</div>
-                        {balance?.status === "available" ? (
-                          <Badge variant="outline">最近刷新 {formatBalanceTime(balance.fetchedAt)}</Badge>
-                        ) : null}
-                      </div>
-                      {isBalanceLoading ? (
-                        <div className="text-sm text-muted-foreground">正在查询余额...</div>
-                      ) : balance?.status === "available" ? (
-                        <div className="space-y-2">
-                          <div className="text-lg font-semibold">
-                            {formatBalanceAmount(balance.availableBalance, balance.currency)}
+                  <Button className="w-full sm:w-auto" onClick={openCreateCustomDialog}>新增自定义厂商</Button>
+                </CardHeader>
+                <CardContent className="grid min-w-0 gap-3 md:grid-cols-2">
+                  {providerConfigs.map((item) => {
+                    const balance = providerBalanceMap.get(item.provider);
+                    const isBalanceRefreshing = refreshBalanceMutation.isPending && refreshBalanceMutation.variables === item.provider;
+                    const isBalanceLoading = providerBalancesQuery.isLoading && !balance;
+                    const refreshBalanceEnabled = canRefreshBalance(item.provider, item.kind, item.isConfigured);
+                    const isReasoningUpdating = toggleReasoningMutation.isPending
+                      && toggleReasoningMutation.variables?.provider === item.provider;
+                    return (
+                      <div
+                        key={item.provider}
+                        className={`min-w-0 rounded-md border p-3 transition-colors ${
+                          item.isConfigured
+                            ? "border-emerald-500/40 bg-emerald-50/50 dark:bg-emerald-950/20"
+                            : "border-border"
+                        }`}
+                      >
+                        <div className="mb-2 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                          <div className="flex min-w-0 flex-wrap items-center gap-2">
+                            <div className="break-words font-medium [overflow-wrap:anywhere]">{item.name}</div>
+                            {item.kind === "custom" ? <Badge variant="outline">自定义</Badge> : null}
                           </div>
-                          <div className="grid gap-2 text-xs text-muted-foreground sm:grid-cols-2 break-words [overflow-wrap:anywhere]">
-                            {balance.cashBalance !== null ? <div>现金余额：{formatBalanceAmount(balance.cashBalance, balance.currency)}</div> : null}
-                            {balance.voucherBalance !== null ? <div>代金券余额：{formatBalanceAmount(balance.voucherBalance, balance.currency)}</div> : null}
-                            {balance.chargeBalance !== null ? <div>充值余额：{formatBalanceAmount(balance.chargeBalance, balance.currency)}</div> : null}
-                            {balance.toppedUpBalance !== null ? <div>累计充值：{formatBalanceAmount(balance.toppedUpBalance, balance.currency)}</div> : null}
-                            {balance.grantedBalance !== null ? <div>赠送额度：{formatBalanceAmount(balance.grantedBalance, balance.currency)}</div> : null}
+                          <Badge
+                            variant={item.isConfigured ? "default" : "outline"}
+                            className={item.isConfigured ? "bg-emerald-600 text-white hover:bg-emerald-600" : ""}
+                          >
+                            {item.isConfigured ? "已配置" : "未配置"}
+                          </Badge>
+                        </div>
+                        <div className="mb-2 break-words text-xs text-muted-foreground [overflow-wrap:anywhere]">模型：{item.currentModel || "-"}</div>
+                        {item.supportsImageGeneration ? (
+                          <div className="mb-2 break-words text-xs text-muted-foreground [overflow-wrap:anywhere]">
+                            图像模型：{item.currentImageModel || item.defaultImageModel || "-"}
+                          </div>
+                        ) : null}
+                        <div className="mb-2 break-words text-xs text-muted-foreground [overflow-wrap:anywhere]">API 地址：{item.currentBaseURL || "-"}</div>
+                        <ProviderRequestLimitSummary
+                          concurrencyLimit={item.concurrencyLimit}
+                          requestIntervalMs={item.requestIntervalMs}
+                        />
+                        <div className="mb-3 flex flex-col gap-3 rounded-md border bg-background/60 px-3 py-2 sm:flex-row sm:items-center sm:justify-between">
+                          <div className="min-w-0 space-y-1">
+                            <div className="text-xs font-medium text-muted-foreground">思考功能</div>
+                            <div className="break-words text-xs text-muted-foreground [overflow-wrap:anywhere]">
+                              {item.reasoningEnabled
+                                ? "当前会返回并展示模型思考内容。"
+                                : "当前会隐藏思考内容；MiniMax 会自动启用分离与清洗，避免 <think> 泄漏到正文。"}
+                            </div>
+                          </div>
+                          <div className="flex shrink-0 items-center gap-2">
+                            <span className="text-xs text-muted-foreground">{item.reasoningEnabled ? "已开启" : "已关闭"}</span>
+                            <Switch
+                              checked={item.reasoningEnabled}
+                              disabled={isReasoningUpdating}
+                              onCheckedChange={(checked) => {
+                                setActionResult("");
+                                toggleReasoningMutation.mutate({
+                                  provider: item.provider,
+                                  reasoningEnabled: checked,
+                                });
+                              }}
+                            />
+                          </div>
+                        </div>
+                        <div className="mb-3 rounded-md border border-dashed bg-background/60 p-3">
+                          {item.kind === "custom" ? (
+                            <div className="space-y-1 break-words [overflow-wrap:anywhere]">
+                              <div className="text-xs font-medium text-muted-foreground">余额</div>
+                              <div className="text-sm text-muted-foreground">
+                                自定义 OpenAI 兼容厂商暂不接入余额查询。
+                              </div>
+                            </div>
+                          ) : (
+                            <>
+                              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                                <div className="text-xs font-medium text-muted-foreground">余额</div>
+                                {balance?.status === "available" ? (
+                                  <Badge variant="outline">最近刷新 {formatBalanceTime(balance.fetchedAt)}</Badge>
+                                ) : null}
+                              </div>
+                              {isBalanceLoading ? (
+                                <div className="text-sm text-muted-foreground">正在查询余额...</div>
+                              ) : balance?.status === "available" ? (
+                                <div className="space-y-2">
+                                  <div className="text-lg font-semibold">
+                                    {formatBalanceAmount(balance.availableBalance, balance.currency)}
+                                  </div>
+                                  <div className="grid gap-2 text-xs text-muted-foreground sm:grid-cols-2 break-words [overflow-wrap:anywhere]">
+                                    {balance.cashBalance !== null ? <div>现金余额：{formatBalanceAmount(balance.cashBalance, balance.currency)}</div> : null}
+                                    {balance.voucherBalance !== null ? <div>代金券余额：{formatBalanceAmount(balance.voucherBalance, balance.currency)}</div> : null}
+                                    {balance.chargeBalance !== null ? <div>充值余额：{formatBalanceAmount(balance.chargeBalance, balance.currency)}</div> : null}
+                                    {balance.toppedUpBalance !== null ? <div>累计充值：{formatBalanceAmount(balance.toppedUpBalance, balance.currency)}</div> : null}
+                                    {balance.grantedBalance !== null ? <div>赠送额度：{formatBalanceAmount(balance.grantedBalance, balance.currency)}</div> : null}
+                                  </div>
+                                </div>
+                              ) : (
+                                <div className="space-y-1">
+                                  <div className="break-words text-sm text-muted-foreground [overflow-wrap:anywhere]">
+                                    {balance?.error ?? balance?.message ?? (item.isConfigured ? "当前暂未获取余额信息。" : "请先配置 API Key。")}
+                                  </div>
+                                </div>
+                              )}
+                            </>
+                          )}
+                        </div>
+                        <div className="mb-3 space-y-2">
+                          <div className="flex min-w-0 flex-wrap gap-1">
+                            {(isProviderExpanded(item.provider)
+                              ? item.models
+                              : item.models.slice(0, MODEL_BADGE_COLLAPSE_COUNT)
+                            ).map((model) => (
+                              <Badge
+                                key={model}
+                                variant={model === item.currentModel ? "default" : "outline"}
+                                className={model === item.currentModel
+                                  ? "max-w-full whitespace-normal break-words bg-primary text-left [overflow-wrap:anywhere]"
+                                  : "max-w-full whitespace-normal break-words text-left [overflow-wrap:anywhere]"}
+                              >
+                                {model}
+                              </Badge>
+                            ))}
+                          </div>
+                          {item.models.length > MODEL_BADGE_COLLAPSE_COUNT ? (
+                            <button
+                              type="button"
+                              className="text-xs font-medium text-primary transition-opacity hover:opacity-80"
+                              onClick={() => toggleProviderExpanded(item.provider)}
+                            >
+                              {isProviderExpanded(item.provider)
+                                ? "收起模型列表"
+                                : `展开全部 ${item.models.length} 个模型`}
+                            </button>
+                          ) : null}
+                        </div>
+                        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+                          <Button size="sm" className="w-full sm:w-auto" onClick={() => openBuiltInDialog(item.provider)}>
+                            {item.kind === "custom" ? "编辑" : "配置"}
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            className="w-full sm:w-auto"
+                            onClick={() => {
+                              setTestResult("");
+                              testMutation.mutate({
+                                provider: item.provider,
+                                model: item.currentModel || undefined,
+                                baseURL: item.currentBaseURL || undefined,
+                              });
+                            }}
+                            disabled={testMutation.isPending}
+                          >
+                            测试连接
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="w-full sm:w-auto"
+                            onClick={() => {
+                              setActionResult("");
+                              refreshModelsMutation.mutate(item.provider);
+                            }}
+                            disabled={!item.isConfigured || refreshModelsMutation.isPending}
+                          >
+                            {refreshModelsMutation.isPending && refreshModelsMutation.variables === item.provider
+                              ? "刷新中..."
+                              : "刷新模型"}
+                          </Button>
+                          {item.kind === "builtin" ? (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="w-full sm:w-auto"
+                              onClick={() => {
+                                setActionResult("");
+                                refreshBalanceMutation.mutate(item.provider);
+                              }}
+                              disabled={!refreshBalanceEnabled || isBalanceRefreshing}
+                            >
+                              {isBalanceRefreshing ? "余额刷新中..." : "刷新余额"}
+                            </Button>
+                          ) : null}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </CardContent>
+              </Card>
+            </div>
+          </details>
+        </>
+      ) : (
+        <>
+          <div className="flex items-center justify-between rounded-md border p-3">
+            <div>
+              <div className="font-medium">新手模式</div>
+              <div className="text-sm text-muted-foreground">
+                开启后简化为"快速配置模型"：选择一个服务商，输入 API Key，一键应用到所有创作场景。
+              </div>
+            </div>
+            <Switch
+              checked={settingsBeginnerMode}
+              onCheckedChange={(checked) => setSettingsBeginnerMode(checked)}
+            />
+          </div>
+          <StyleEngineRuntimeSettingsCard />
+          <AutoDirectorSettingsSection onActionResult={setActionResult} />
+          <Card className="min-w-0 overflow-hidden">
+            <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+              <div className="min-w-0 space-y-1">
+                <CardTitle>模型厂商</CardTitle>
+                <CardDescription className="break-words [overflow-wrap:anywhere]">
+                  管理内置厂商连接，也可以新增 OpenAI 兼容的自定义厂商。
+                </CardDescription>
+              </div>
+              <Button className="w-full sm:w-auto" onClick={openCreateCustomDialog}>新增自定义厂商</Button>
+            </CardHeader>
+            <CardContent className="grid min-w-0 gap-3 md:grid-cols-2">
+              {providerConfigs.map((item) => {
+                const balance = providerBalanceMap.get(item.provider);
+                const isBalanceRefreshing = refreshBalanceMutation.isPending && refreshBalanceMutation.variables === item.provider;
+                const isBalanceLoading = providerBalancesQuery.isLoading && !balance;
+                const refreshBalanceEnabled = canRefreshBalance(item.provider, item.kind, item.isConfigured);
+                const isReasoningUpdating = toggleReasoningMutation.isPending
+                  && toggleReasoningMutation.variables?.provider === item.provider;
+                return (
+                  <div
+                    key={item.provider}
+                    className={`min-w-0 rounded-md border p-3 transition-colors ${
+                      item.isConfigured
+                        ? "border-emerald-500/40 bg-emerald-50/50 dark:bg-emerald-950/20"
+                        : "border-border"
+                    }`}
+                  >
+                    <div className="mb-2 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                      <div className="flex min-w-0 flex-wrap items-center gap-2">
+                        <div className="break-words font-medium [overflow-wrap:anywhere]">{item.name}</div>
+                        {item.kind === "custom" ? <Badge variant="outline">自定义</Badge> : null}
+                      </div>
+                      <Badge
+                        variant={item.isConfigured ? "default" : "outline"}
+                        className={item.isConfigured ? "bg-emerald-600 text-white hover:bg-emerald-600" : ""}
+                      >
+                        {item.isConfigured ? "已配置" : "未配置"}
+                      </Badge>
+                    </div>
+                    <div className="mb-2 break-words text-xs text-muted-foreground [overflow-wrap:anywhere]">模型：{item.currentModel || "-"}</div>
+                    {item.supportsImageGeneration ? (
+                      <div className="mb-2 break-words text-xs text-muted-foreground [overflow-wrap:anywhere]">
+                        图像模型：{item.currentImageModel || item.defaultImageModel || "-"}
+                      </div>
+                    ) : null}
+                    <div className="mb-2 break-words text-xs text-muted-foreground [overflow-wrap:anywhere]">API 地址：{item.currentBaseURL || "-"}</div>
+                    <ProviderRequestLimitSummary
+                      concurrencyLimit={item.concurrencyLimit}
+                      requestIntervalMs={item.requestIntervalMs}
+                    />
+                    <div className="mb-3 flex flex-col gap-3 rounded-md border bg-background/60 px-3 py-2 sm:flex-row sm:items-center sm:justify-between">
+                      <div className="min-w-0 space-y-1">
+                        <div className="text-xs font-medium text-muted-foreground">思考功能</div>
+                        <div className="break-words text-xs text-muted-foreground [overflow-wrap:anywhere]">
+                          {item.reasoningEnabled
+                            ? "当前会返回并展示模型思考内容。"
+                            : "当前会隐藏思考内容；MiniMax 会自动启用分离与清洗，避免 <think> 泄漏到正文。"}
+                        </div>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-2">
+                        <span className="text-xs text-muted-foreground">{item.reasoningEnabled ? "已开启" : "已关闭"}</span>
+                        <Switch
+                          checked={item.reasoningEnabled}
+                          disabled={isReasoningUpdating}
+                          onCheckedChange={(checked) => {
+                            setActionResult("");
+                            toggleReasoningMutation.mutate({
+                              provider: item.provider,
+                              reasoningEnabled: checked,
+                            });
+                          }}
+                        />
+                      </div>
+                    </div>
+                    <div className="mb-3 rounded-md border border-dashed bg-background/60 p-3">
+                      {item.kind === "custom" ? (
+                        <div className="space-y-1 break-words [overflow-wrap:anywhere]">
+                          <div className="text-xs font-medium text-muted-foreground">余额</div>
+                          <div className="text-sm text-muted-foreground">
+                            自定义 OpenAI 兼容厂商暂不接入余额查询。
                           </div>
                         </div>
                       ) : (
-                        <div className="space-y-1">
-                          <div className="break-words text-sm text-muted-foreground [overflow-wrap:anywhere]">
-                            {balance?.error ?? balance?.message ?? (item.isConfigured ? "当前暂未获取余额信息。" : "请先配置 API Key。")}
+                        <>
+                          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                            <div className="text-xs font-medium text-muted-foreground">余额</div>
+                            {balance?.status === "available" ? (
+                              <Badge variant="outline">最近刷新 {formatBalanceTime(balance.fetchedAt)}</Badge>
+                            ) : null}
                           </div>
-                        </div>
+                          {isBalanceLoading ? (
+                            <div className="text-sm text-muted-foreground">正在查询余额...</div>
+                          ) : balance?.status === "available" ? (
+                            <div className="space-y-2">
+                              <div className="text-lg font-semibold">
+                                {formatBalanceAmount(balance.availableBalance, balance.currency)}
+                              </div>
+                              <div className="grid gap-2 text-xs text-muted-foreground sm:grid-cols-2 break-words [overflow-wrap:anywhere]">
+                                {balance.cashBalance !== null ? <div>现金余额：{formatBalanceAmount(balance.cashBalance, balance.currency)}</div> : null}
+                                {balance.voucherBalance !== null ? <div>代金券余额：{formatBalanceAmount(balance.voucherBalance, balance.currency)}</div> : null}
+                                {balance.chargeBalance !== null ? <div>充值余额：{formatBalanceAmount(balance.chargeBalance, balance.currency)}</div> : null}
+                                {balance.toppedUpBalance !== null ? <div>累计充值：{formatBalanceAmount(balance.toppedUpBalance, balance.currency)}</div> : null}
+                                {balance.grantedBalance !== null ? <div>赠送额度：{formatBalanceAmount(balance.grantedBalance, balance.currency)}</div> : null}
+                              </div>
+                            </div>
+                          ) : (
+                            <div className="space-y-1">
+                              <div className="break-words text-sm text-muted-foreground [overflow-wrap:anywhere]">
+                                {balance?.error ?? balance?.message ?? (item.isConfigured ? "当前暂未获取余额信息。" : "请先配置 API Key。")}
+                              </div>
+                            </div>
+                          )}
+                        </>
                       )}
-                    </>
-                  )}
-                </div>
-                <div className="mb-3 space-y-2">
-                  <div className="flex min-w-0 flex-wrap gap-1">
-                    {(isProviderExpanded(item.provider)
-                      ? item.models
-                      : item.models.slice(0, MODEL_BADGE_COLLAPSE_COUNT)
-                    ).map((model) => (
-                      <Badge
-                        key={model}
-                        variant={model === item.currentModel ? "default" : "outline"}
-                        className={model === item.currentModel
-                          ? "max-w-full whitespace-normal break-words bg-primary text-left [overflow-wrap:anywhere]"
-                          : "max-w-full whitespace-normal break-words text-left [overflow-wrap:anywhere]"}
+                    </div>
+                    <div className="mb-3 space-y-2">
+                      <div className="flex min-w-0 flex-wrap gap-1">
+                        {(isProviderExpanded(item.provider)
+                          ? item.models
+                          : item.models.slice(0, MODEL_BADGE_COLLAPSE_COUNT)
+                        ).map((model) => (
+                          <Badge
+                            key={model}
+                            variant={model === item.currentModel ? "default" : "outline"}
+                            className={model === item.currentModel
+                              ? "max-w-full whitespace-normal break-words bg-primary text-left [overflow-wrap:anywhere]"
+                              : "max-w-full whitespace-normal break-words text-left [overflow-wrap:anywhere]"}
+                          >
+                            {model}
+                          </Badge>
+                        ))}
+                      </div>
+                      {item.models.length > MODEL_BADGE_COLLAPSE_COUNT ? (
+                        <button
+                          type="button"
+                          className="text-xs font-medium text-primary transition-opacity hover:opacity-80"
+                          onClick={() => toggleProviderExpanded(item.provider)}
+                        >
+                          {isProviderExpanded(item.provider)
+                            ? "收起模型列表"
+                            : `展开全部 ${item.models.length} 个模型`}
+                        </button>
+                      ) : null}
+                    </div>
+                    <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+                      <Button size="sm" className="w-full sm:w-auto" onClick={() => openBuiltInDialog(item.provider)}>
+                        {item.kind === "custom" ? "编辑" : "配置"}
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        className="w-full sm:w-auto"
+                        onClick={() => {
+                          setTestResult("");
+                          testMutation.mutate({
+                            provider: item.provider,
+                            model: item.currentModel || undefined,
+                            baseURL: item.currentBaseURL || undefined,
+                          });
+                        }}
+                        disabled={testMutation.isPending}
                       >
-                        {model}
-                      </Badge>
-                    ))}
+                        测试连接
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="w-full sm:w-auto"
+                        onClick={() => {
+                          setActionResult("");
+                          refreshModelsMutation.mutate(item.provider);
+                        }}
+                        disabled={!item.isConfigured || refreshModelsMutation.isPending}
+                      >
+                        {refreshModelsMutation.isPending && refreshModelsMutation.variables === item.provider
+                          ? "刷新中..."
+                          : "刷新模型"}
+                      </Button>
+                      {item.kind === "builtin" ? (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="w-full sm:w-auto"
+                          onClick={() => {
+                            setActionResult("");
+                            refreshBalanceMutation.mutate(item.provider);
+                          }}
+                          disabled={!refreshBalanceEnabled || isBalanceRefreshing}
+                        >
+                          {isBalanceRefreshing ? "余额刷新中..." : "刷新余额"}
+                        </Button>
+                      ) : null}
+                    </div>
                   </div>
-                  {item.models.length > MODEL_BADGE_COLLAPSE_COUNT ? (
-                    <button
-                      type="button"
-                      className="text-xs font-medium text-primary transition-opacity hover:opacity-80"
-                      onClick={() => toggleProviderExpanded(item.provider)}
-                    >
-                      {isProviderExpanded(item.provider)
-                        ? "收起模型列表"
-                        : `展开全部 ${item.models.length} 个模型`}
-                    </button>
-                  ) : null}
-                </div>
-                <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
-                  <Button size="sm" className="w-full sm:w-auto" onClick={() => openBuiltInDialog(item.provider)}>
-                    {item.kind === "custom" ? "编辑" : "配置"}
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    className="w-full sm:w-auto"
-                    onClick={() => {
-                      setTestResult("");
-                      testMutation.mutate({
-                        provider: item.provider,
-                        model: item.currentModel || undefined,
-                        baseURL: item.currentBaseURL || undefined,
-                      });
-                    }}
-                    disabled={testMutation.isPending}
-                  >
-                    测试连接
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="w-full sm:w-auto"
-                    onClick={() => {
-                      setActionResult("");
-                      refreshModelsMutation.mutate(item.provider);
-                    }}
-                    disabled={!item.isConfigured || refreshModelsMutation.isPending}
-                  >
-                    {refreshModelsMutation.isPending && refreshModelsMutation.variables === item.provider
-                      ? "刷新中..."
-                      : "刷新模型"}
-                  </Button>
-                  {item.kind === "builtin" ? (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="w-full sm:w-auto"
-                      onClick={() => {
-                        setActionResult("");
-                        refreshBalanceMutation.mutate(item.provider);
-                      }}
-                      disabled={!refreshBalanceEnabled || isBalanceRefreshing}
-                    >
-                      {isBalanceRefreshing ? "余额刷新中..." : "刷新余额"}
-                    </Button>
-                  ) : null}
-                </div>
-              </div>
-            );
-          })}
-        </CardContent>
-      </Card>
+                );
+              })}
+            </CardContent>
+          </Card>
+        </>
+      )}
 
       <SettingsActionResult message={actionResult} />
 

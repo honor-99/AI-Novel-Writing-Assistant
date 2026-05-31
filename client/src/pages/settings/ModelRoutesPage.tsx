@@ -16,6 +16,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
+import { useUIStore } from "@/store/uiStore";
+import CollapsibleSummary from "@/pages/novels/components/CollapsibleSummary";
 import ModelRouteFields from "./ModelRouteFields";
 import { MODEL_ROUTE_LABELS } from "./modelRouteLabels";
 import {
@@ -46,6 +48,7 @@ function RouteStatusDot({ state }: { state: ConnectivityState }) {
 
 export default function ModelRoutesPage() {
   const queryClient = useQueryClient();
+  const settingsBeginnerMode = useUIStore((s) => s.settingsBeginnerMode);
   const [actionResult, setActionResult] = useState("");
   const [routeDrafts, setRouteDrafts] = useState<Record<string, RouteDraft>>({});
   const [bulkDraft, setBulkDraft] = useState<RouteDraft | null>(null);
@@ -303,129 +306,151 @@ export default function ModelRoutesPage() {
         </CardContent>
       </Card>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <CopyCheck className="h-5 w-5" />
-            快速套用模型
-          </CardTitle>
-          <CardDescription>
-            先选一套模型，再填入多个任务；统一保存后，后续创作会按新路由执行。
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <ModelRouteFields
-            draft={routeBulkDraft}
-            providerConfigs={providerConfigs}
-            providerOptions={providerOptions}
-            onPatch={patchBulkDraft}
-            temperaturePlaceholder="0.7"
-            maxTokensPlaceholder="留空则使用系统默认"
-            modelEmptyText="这个服务商没有可选模型"
-            manualModelPlaceholder="也可以手动输入模型名"
-            showProtocolFields={false}
+      {settingsBeginnerMode ? (
+        <Card className="border-primary/30 bg-primary/5">
+          <CardContent className="pt-4 text-sm text-muted-foreground">
+            你正在使用新手模式。当前所有创作环节共用同一套模型（在
+            <Link to="/settings" className="mx-1 underline">系统设置</Link>
+            的"快速配置模型"中统一管理）。如果你需要为不同任务指定不同模型，可以展开下方的高级路由设置，或回到系统设置切换到高级模式。
+          </CardContent>
+        </Card>
+      ) : null}
+
+      <details className="group">
+        <summary className="cursor-pointer list-none">
+          <CollapsibleSummary
+            title="快速套用与备用模型"
+            description="统一修改多个任务的路由，或设置结构化 JSON 输出的备用模型。新手模式下默认收起。"
+            collapsedLabel="展开路由高级设置"
+            expandedLabel="收起路由高级设置"
           />
+        </summary>
+        <div className="mt-4 space-y-4">
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <CopyCheck className="h-5 w-5" />
+                快速套用模型
+              </CardTitle>
+              <CardDescription>
+                先选一套模型，再填入多个任务；统一保存后，后续创作会按新路由执行。
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <ModelRouteFields
+                draft={routeBulkDraft}
+                providerConfigs={providerConfigs}
+                providerOptions={providerOptions}
+                onPatch={patchBulkDraft}
+                temperaturePlaceholder="0.7"
+                maxTokensPlaceholder="留空则使用系统默认"
+                modelEmptyText="这个服务商没有可选模型"
+                manualModelPlaceholder="也可以手动输入模型名"
+                showProtocolFields={false}
+              />
 
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="text-xs text-muted-foreground">
-              待保存任务 {dirtyTaskTypes.length} 个；检测异常任务 {failedTaskTypes.length} 个；空白路由 {emptyRouteTaskTypes.length} 个。
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={() => applyBulkDraftToRoutes(taskTypes)}
-                disabled={!routeBulkDraft.provider.trim() || !routeBulkDraft.model.trim() || taskTypes.length === 0}
-              >
-                <CopyCheck className="h-4 w-4" />
-                套用到全部任务
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={() => applyBulkDraftToRoutes(failedTaskTypes)}
-                disabled={!routeBulkDraft.provider.trim() || !routeBulkDraft.model.trim() || failedTaskTypes.length === 0}
-              >
-                <CopyCheck className="h-4 w-4" />
-                套用到异常任务
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={() => applyBulkDraftToRoutes(emptyRouteTaskTypes)}
-                disabled={!routeBulkDraft.provider.trim() || !routeBulkDraft.model.trim() || emptyRouteTaskTypes.length === 0}
-              >
-                <CopyCheck className="h-4 w-4" />
-                补齐空白任务
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                onClick={() => saveAllModelRoutesMutation.mutate(
-                  dirtyTaskTypes.map((taskType) => buildRouteSavePayload(taskType, getRouteDraft(taskType))),
-                )}
-                disabled={isSavingRoutes || dirtyTaskTypes.length === 0}
-              >
-                <Save className="h-4 w-4" />
-                {saveAllModelRoutesMutation.isPending ? "保存中..." : `保存全部修改${dirtyTaskTypes.length > 0 ? ` (${dirtyTaskTypes.length})` : ""}`}
-              </Button>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>结构化备用模型</CardTitle>
-          <CardDescription>
-            主模型能对话但 JSON 不稳时，可在所有结构化任务上统一启用备用模型。
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="flex items-center justify-between rounded-md border p-3">
-            <div>
-              <div className="font-medium">启用全局结构化回退</div>
-              <div className="text-sm text-muted-foreground">
-                主模型的结构化策略全部失败后，才会切到这套备用模型。
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="text-xs text-muted-foreground">
+                  待保存任务 {dirtyTaskTypes.length} 个；检测异常任务 {failedTaskTypes.length} 个；空白路由 {emptyRouteTaskTypes.length} 个。
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => applyBulkDraftToRoutes(taskTypes)}
+                    disabled={!routeBulkDraft.provider.trim() || !routeBulkDraft.model.trim() || taskTypes.length === 0}
+                  >
+                    <CopyCheck className="h-4 w-4" />
+                    套用到全部任务
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => applyBulkDraftToRoutes(failedTaskTypes)}
+                    disabled={!routeBulkDraft.provider.trim() || !routeBulkDraft.model.trim() || failedTaskTypes.length === 0}
+                  >
+                    <CopyCheck className="h-4 w-4" />
+                    套用到异常任务
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => applyBulkDraftToRoutes(emptyRouteTaskTypes)}
+                    disabled={!routeBulkDraft.provider.trim() || !routeBulkDraft.model.trim() || emptyRouteTaskTypes.length === 0}
+                  >
+                    <CopyCheck className="h-4 w-4" />
+                    补齐空白任务
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => saveAllModelRoutesMutation.mutate(
+                      dirtyTaskTypes.map((taskType) => buildRouteSavePayload(taskType, getRouteDraft(taskType))),
+                    )}
+                    disabled={isSavingRoutes || dirtyTaskTypes.length === 0}
+                  >
+                    <Save className="h-4 w-4" />
+                    {saveAllModelRoutesMutation.isPending ? "保存中..." : `保存全部修改${dirtyTaskTypes.length > 0 ? ` (${dirtyTaskTypes.length})` : ""}`}
+                  </Button>
+                </div>
               </div>
-            </div>
-            <Switch
-              checked={fallbackDraft.enabled}
-              onCheckedChange={(checked) => patchStructuredFallbackDraft({ enabled: checked })}
-            />
-          </div>
+            </CardContent>
+          </Card>
 
-          <ModelRouteFields
-            draft={fallbackDraft}
-            providerConfigs={providerConfigs}
-            providerOptions={providerOptions}
-            onPatch={patchStructuredFallbackDraft}
-            temperaturePlaceholder="0.2"
-            maxTokensPlaceholder="留空则使用系统默认"
-            modelEmptyText="这个服务商没有可选模型"
-            manualModelPlaceholder="也可以手动输入模型名"
-          />
+          <Card>
+            <CardHeader>
+              <CardTitle>结构化备用模型</CardTitle>
+              <CardDescription>
+                主模型能对话但 JSON 不稳时，可在所有结构化任务上统一启用备用模型。
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="flex items-center justify-between rounded-md border p-3">
+                <div>
+                  <div className="font-medium">启用全局结构化回退</div>
+                  <div className="text-sm text-muted-foreground">
+                    主模型的结构化策略全部失败后，才会切到这套备用模型。
+                  </div>
+                </div>
+                <Switch
+                  checked={fallbackDraft.enabled}
+                  onCheckedChange={(checked) => patchStructuredFallbackDraft({ enabled: checked })}
+                />
+              </div>
 
-          <div className="flex items-center justify-end gap-2">
-            <Button
-              size="sm"
-              onClick={() => saveStructuredFallbackMutation.mutate({
-                enabled: fallbackDraft.enabled,
-                provider: fallbackDraft.provider,
-                model: fallbackDraft.model,
-                temperature: Number(fallbackDraft.temperature || 0.2),
-                maxTokens: fallbackDraft.maxTokens.trim() ? Number(fallbackDraft.maxTokens) : null,
-              })}
-              disabled={saveStructuredFallbackMutation.isPending || !fallbackDraft.provider.trim() || !fallbackDraft.model.trim()}
-            >
-              {saveStructuredFallbackMutation.isPending ? "保存中..." : "保存备用模型"}
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
+              <ModelRouteFields
+                draft={fallbackDraft}
+                providerConfigs={providerConfigs}
+                providerOptions={providerOptions}
+                onPatch={patchStructuredFallbackDraft}
+                temperaturePlaceholder="0.2"
+                maxTokensPlaceholder="留空则使用系统默认"
+                modelEmptyText="这个服务商没有可选模型"
+                manualModelPlaceholder="也可以手动输入模型名"
+              />
+
+              <div className="flex items-center justify-end gap-2">
+                <Button
+                  size="sm"
+                  onClick={() => saveStructuredFallbackMutation.mutate({
+                    enabled: fallbackDraft.enabled,
+                    provider: fallbackDraft.provider,
+                    model: fallbackDraft.model,
+                    temperature: Number(fallbackDraft.temperature || 0.2),
+                    maxTokens: fallbackDraft.maxTokens.trim() ? Number(fallbackDraft.maxTokens) : null,
+                  })}
+                  disabled={saveStructuredFallbackMutation.isPending || !fallbackDraft.provider.trim() || !fallbackDraft.model.trim()}
+                >
+                  {saveStructuredFallbackMutation.isPending ? "保存中..." : "保存备用模型"}
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      </details>
 
       {taskTypes.map((taskType) => {
         const draft = getRouteDraft(taskType);
