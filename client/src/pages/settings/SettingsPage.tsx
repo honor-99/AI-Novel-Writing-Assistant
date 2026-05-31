@@ -256,6 +256,21 @@ export default function SettingsPage() {
     },
   });
 
+  const toggleActiveMutation = useMutation({
+    mutationFn: (payload: { provider: LLMProvider; isActive: boolean }) =>
+      saveAPIKeySetting(payload.provider, {
+        isActive: payload.isActive,
+      }),
+    onSuccess: async (_response, variables) => {
+      const providerName = providerConfigs.find((item) => item.provider === variables.provider)?.name ?? variables.provider;
+      setActionResult(`${providerName} 已${variables.isActive ? "启用" : "停用"}。`);
+      await invalidateProviderQueries();
+    },
+    onError: (error) => {
+      setActionResult(error instanceof Error ? error.message : "更新启用状态失败。");
+    },
+  });
+
   const toggleReasoningMutation = useMutation({
     mutationFn: (payload: { provider: LLMProvider; reasoningEnabled: boolean }) =>
       saveAPIKeySetting(payload.provider, {
@@ -497,12 +512,22 @@ export default function SettingsPage() {
                             <div className="break-words font-medium [overflow-wrap:anywhere]">{item.name}</div>
                             {item.kind === "custom" ? <Badge variant="outline">自定义</Badge> : null}
                           </div>
-                          <Badge
-                            variant={item.isConfigured ? "default" : "outline"}
-                            className={item.isConfigured ? "bg-emerald-600 text-white hover:bg-emerald-600" : ""}
-                          >
-                            {item.isConfigured ? "已配置" : "未配置"}
-                          </Badge>
+                          <div className="flex items-center gap-2">
+                            <span className="text-xs text-muted-foreground">
+                              {item.isConfigured
+                                ? item.isActive ? "已启用" : "已停用"
+                                : "未配置"}
+                            </span>
+                            {item.isConfigured ? (
+                              <Switch
+                                checked={item.isActive}
+                                onCheckedChange={(checked) => {
+                                  setActionResult("");
+                                  toggleActiveMutation.mutate({ provider: item.provider, isActive: checked });
+                                }}
+                              />
+                            ) : null}
+                          </div>
                         </div>
                         <div className="mb-2 break-words text-xs text-muted-foreground [overflow-wrap:anywhere]">模型：{item.currentModel || "-"}</div>
                         {item.supportsImageGeneration ? (
@@ -714,12 +739,22 @@ export default function SettingsPage() {
                         <div className="break-words font-medium [overflow-wrap:anywhere]">{item.name}</div>
                         {item.kind === "custom" ? <Badge variant="outline">自定义</Badge> : null}
                       </div>
-                      <Badge
-                        variant={item.isConfigured ? "default" : "outline"}
-                        className={item.isConfigured ? "bg-emerald-600 text-white hover:bg-emerald-600" : ""}
-                      >
-                        {item.isConfigured ? "已配置" : "未配置"}
-                      </Badge>
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs text-muted-foreground">
+                          {item.isConfigured
+                            ? item.isActive ? "已启用" : "已停用"
+                            : "未配置"}
+                        </span>
+                        {item.isConfigured ? (
+                          <Switch
+                            checked={item.isActive}
+                            onCheckedChange={(checked) => {
+                              setActionResult("");
+                              toggleActiveMutation.mutate({ provider: item.provider, isActive: checked });
+                            }}
+                          />
+                        ) : null}
+                      </div>
                     </div>
                     <div className="mb-2 break-words text-xs text-muted-foreground [overflow-wrap:anywhere]">模型：{item.currentModel || "-"}</div>
                     {item.supportsImageGeneration ? (
